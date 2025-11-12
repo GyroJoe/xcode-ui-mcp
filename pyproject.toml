@@ -1,0 +1,9 @@
+[project]
+name = "xcode-ui-mcp"
+version = "0.1.0"
+description = "MCP server for Xcode UI integration via AppleScript"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp[cli]>=1.21.0",
+]
