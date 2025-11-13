@@ -72,13 +72,13 @@ class XcodeClient:
         '''
         return await self._run_applescript(script)
     
-    async def get_build_status(self) -> dict:
-        """Get the status of the last build."""
-        script = '''
+    async def get_build_status(self, build_id: str) -> dict:
+        """Get the status of a build by its ID."""
+        script = f'''
         tell application "Xcode"
             tell active workspace document
-                tell last scheme action result
-                    return {completed, status, count build errors, count build warnings}
+                tell scheme action result id "{build_id}"
+                    return {{completed, status, count build errors, count build warnings}}
                 end tell
             end tell
         end tell
@@ -93,13 +93,13 @@ class XcodeClient:
             'warnings': int(parts[3])
         }
     
-    async def get_build_errors(self, max_errors: Optional[int] = None) -> list[dict]:
-        """Get detailed build error information."""
-        script = '''
+    async def get_build_errors(self, build_id: str, max_errors: Optional[int] = None) -> list[dict]:
+        """Get detailed build error information for a specific build."""
+        script = f'''
         tell application "Xcode"
             tell active workspace document
-                tell last scheme action result
-                    set errorStrings to {}
+                tell scheme action result id "{build_id}"
+                    set errorStrings to {{}}
                     set errorCount to count build errors
                     repeat with i from 1 to errorCount
                         tell build error i
@@ -112,7 +112,7 @@ class XcodeClient:
                             if lineNum is missing value then set lineNum to 0
                             if colNum is missing value then set colNum to 0
                             
-                            set errorStrings to errorStrings & {filePath & "|||" & (lineNum as text) & "|||" & (colNum as text) & "|||" & msg}
+                            set errorStrings to errorStrings & {{filePath & "|||" & (lineNum as text) & "|||" & (colNum as text) & "|||" & msg}}
                         end tell
                     end repeat
                     set AppleScript's text item delimiters to "###"
@@ -154,15 +154,15 @@ class XcodeClient:
         
         return errors
     
-    async def get_build_warnings(self, max_warnings: int = 20) -> list[dict]:
-        """Get detailed build warning information."""
-        script = '''
+    async def get_build_warnings(self, build_id: str, max_warnings: int = 20) -> list[dict]:
+        """Get detailed build warning information for a specific build."""
+        script = f'''
         tell application "Xcode"
             tell active workspace document
-                tell last scheme action result
-                    set warningStrings to {}
+                tell scheme action result id "{build_id}"
+                    set warningStrings to {{}}
                     set warningCount to count build warnings
-                    set maxWarnings to ''' + str(max_warnings) + '''
+                    set maxWarnings to {max_warnings}
                     if warningCount > maxWarnings then set warningCount to maxWarnings
                     
                     repeat with i from 1 to warningCount
@@ -176,7 +176,7 @@ class XcodeClient:
                             if lineNum is missing value then set lineNum to 0
                             if colNum is missing value then set colNum to 0
                             
-                            set warningStrings to warningStrings & {filePath & "|||" & (lineNum as text) & "|||" & (colNum as text) & "|||" & msg}
+                            set warningStrings to warningStrings & {{filePath & "|||" & (lineNum as text) & "|||" & (colNum as text) & "|||" & msg}}
                         end tell
                     end repeat
                     set AppleScript's text item delimiters to "###"

@@ -35,12 +35,15 @@ async def set_active_scheme(scheme_name: str) -> str:
 
 @mcp.tool()
 async def build_scheme(ctx: Context[ServerSession, None]) -> str:
-    """Trigger a build of the current scheme in Xcode and monitor progress."""
+    """Trigger a build of the current scheme in Xcode and monitor progress.
+    
+    Returns the build ID which should be used with get_build_status, get_build_errors, and get_build_warnings.
+    """
     await ctx.info("Starting build...")
     
     # Start the build
-    result_id = await xcode.build_scheme()
-    await ctx.info(f"Build initiated with ID: {result_id}")
+    build_id = await xcode.build_scheme()
+    await ctx.info(f"Build initiated with ID: {build_id}")
     
     # Poll for build status
     previous_status = None
@@ -50,7 +53,7 @@ async def build_scheme(ctx: Context[ServerSession, None]) -> str:
     while True:
         await asyncio.sleep(2)  # Poll every 2 seconds
         
-        status = await xcode.get_build_status()
+        status = await xcode.get_build_status(build_id)
         
         # Report new errors as they occur
         if status['errors'] > previous_error_count:
@@ -77,23 +80,32 @@ async def build_scheme(ctx: Context[ServerSession, None]) -> str:
             
             previous_status = status
     
-    # Return final status
+    # Return final status with build ID
     if status['completed']:
-        return f"Build {status['status']}: {status['errors']} errors, {status['warnings']} warnings"
+        return f"Build ID: {build_id}\nBuild {status['status']}: {status['errors']} errors, {status['warnings']} warnings"
     else:
-        return "Build status unknown"
+        return f"Build ID: {build_id}\nBuild status unknown"
 
 
 @mcp.tool()
-async def get_build_status() -> dict:
-    """Get the status of the last build (completed, status, error count, warning count)."""
-    return await xcode.get_build_status()
+async def get_build_status(build_id: str) -> dict:
+    """Get the status of a build by its ID (completed, status, error count, warning count).
+    
+    Args:
+        build_id: The build ID returned from build_scheme()
+    """
+    return await xcode.get_build_status(build_id)
 
 
 @mcp.tool()
-async def get_build_errors(max_errors: int = None) -> str:
-    """Get detailed information about build errors from the last build."""
-    errors = await xcode.get_build_errors(max_errors)
+async def get_build_errors(build_id: str, max_errors: int = None) -> str:
+    """Get detailed information about build errors from a specific build.
+    
+    Args:
+        build_id: The build ID returned from build_scheme()
+        max_errors: Maximum number of errors to return (optional)
+    """
+    errors = await xcode.get_build_errors(build_id, max_errors)
     
     if not errors:
         return "No build errors"
@@ -106,9 +118,14 @@ async def get_build_errors(max_errors: int = None) -> str:
 
 
 @mcp.tool()
-async def get_build_warnings(max_warnings: int = 20) -> str:
-    """Get detailed information about build warnings from the last build."""
-    warnings = await xcode.get_build_warnings(max_warnings)
+async def get_build_warnings(build_id: str, max_warnings: int = 20) -> str:
+    """Get detailed information about build warnings from a specific build.
+    
+    Args:
+        build_id: The build ID returned from build_scheme()
+        max_warnings: Maximum number of warnings to return (default: 20)
+    """
+    warnings = await xcode.get_build_warnings(build_id, max_warnings)
     
     if not warnings:
         return "No build warnings"
