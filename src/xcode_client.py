@@ -3,7 +3,6 @@ Xcode Client - Handles communication with Xcode via AppleScript
 """
 
 import asyncio
-from typing import Optional
 
 
 class XcodeClient:
@@ -93,15 +92,31 @@ class XcodeClient:
             'warnings': int(parts[3])
         }
     
-    async def get_build_errors(self, build_id: str, max_errors: Optional[int] = None) -> list[dict]:
-        """Get detailed build error information for a specific build."""
+    async def get_build_errors(self, build_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
+        """Get detailed build error information for a specific build with pagination.
+        
+        Args:
+            build_id: The build ID to query
+            limit: Maximum number of errors to return
+            offset: Number of errors to skip
+        """
+        # AppleScript uses 1-based indexing
+        start_index = offset + 1
+        end_index = offset + limit
+        
         script = f'''
         tell application "Xcode"
             tell active workspace document
                 tell scheme action result id "{build_id}"
                     set errorStrings to {{}}
-                    set errorCount to count build errors
-                    repeat with i from 1 to errorCount
+                    set totalErrors to count build errors
+                    set startIdx to {start_index}
+                    set endIdx to {end_index}
+                    
+                    if endIdx > totalErrors then set endIdx to totalErrors
+                    if startIdx > totalErrors then return ""
+                    
+                    repeat with i from startIdx to endIdx
                         tell build error i
                             set filePath to file path
                             set lineNum to starting line number
@@ -149,23 +164,33 @@ class XcodeClient:
                     'message': message
                 })
         
-        if max_errors:
-            errors = errors[:max_errors]
-        
         return errors
     
-    async def get_build_warnings(self, build_id: str, max_warnings: int = 20) -> list[dict]:
-        """Get detailed build warning information for a specific build."""
+    async def get_build_warnings(self, build_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
+        """Get detailed build warning information for a specific build with pagination.
+        
+        Args:
+            build_id: The build ID to query
+            limit: Maximum number of warnings to return
+            offset: Number of warnings to skip
+        """
+        # AppleScript uses 1-based indexing
+        start_index = offset + 1
+        end_index = offset + limit
+        
         script = f'''
         tell application "Xcode"
             tell active workspace document
                 tell scheme action result id "{build_id}"
                     set warningStrings to {{}}
-                    set warningCount to count build warnings
-                    set maxWarnings to {max_warnings}
-                    if warningCount > maxWarnings then set warningCount to maxWarnings
+                    set totalWarnings to count build warnings
+                    set startIdx to {start_index}
+                    set endIdx to {end_index}
                     
-                    repeat with i from 1 to warningCount
+                    if endIdx > totalWarnings then set endIdx to totalWarnings
+                    if startIdx > totalWarnings then return ""
+                    
+                    repeat with i from startIdx to endIdx
                         tell build warning i
                             set filePath to file path
                             set lineNum to starting line number

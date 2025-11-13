@@ -98,43 +98,79 @@ async def get_build_status(build_id: str) -> dict:
 
 
 @mcp.tool()
-async def get_build_errors(build_id: str, max_errors: int = None) -> str:
+async def get_build_errors(build_id: str, limit: int = 50, offset: int = 0) -> str:
     """Get detailed information about build errors from a specific build.
+    
+    Use limit and offset to paginate through large error lists:
+    - First page: get_build_errors(build_id, limit=50, offset=0)
+    - Second page: get_build_errors(build_id, limit=50, offset=50)
+    - Third page: get_build_errors(build_id, limit=50, offset=100)
     
     Args:
         build_id: The build ID returned from build_scheme()
-        max_errors: Maximum number of errors to return (optional)
+        limit: Maximum number of errors to return (default: 50)
+        offset: Number of errors to skip (default: 0)
     """
-    errors = await xcode.get_build_errors(build_id, max_errors)
+    # Get total count first
+    status = await xcode.get_build_status(build_id)
+    total = status['errors']
     
-    if not errors:
+    if total == 0:
         return "No build errors"
     
-    error_text = f"Build Errors ({len(errors)}):\n\n"
+    # Fetch errors for this page
+    errors = await xcode.get_build_errors(build_id, limit=limit, offset=offset)
+    
+    if not errors:
+        return f"No errors at offset {offset} (total errors: {total})"
+    
+    error_text = f"Build Errors (showing {len(errors)} of {total}, offset {offset}):\n\n"
     for error in errors:
         error_text += f"{error['file']}:{error['line']}:{error['column']}: error: {error['message']}\n"
+    
+    if offset + len(errors) < total:
+        remaining = total - (offset + len(errors))
+        error_text += f"\n... {remaining} more errors available (use offset={offset + len(errors)})"
     
     return error_text
 
 
 @mcp.tool()
-async def get_build_warnings(build_id: str, max_warnings: int = 20) -> str:
+async def get_build_warnings(build_id: str, limit: int = 50, offset: int = 0) -> str:
     """Get detailed information about build warnings from a specific build.
+    
+    Use limit and offset to paginate through large warning lists:
+    - First page: get_build_warnings(build_id, limit=50, offset=0)
+    - Second page: get_build_warnings(build_id, limit=50, offset=50)
+    - Third page: get_build_warnings(build_id, limit=50, offset=100)
     
     Args:
         build_id: The build ID returned from build_scheme()
-        max_warnings: Maximum number of warnings to return (default: 20)
+        limit: Maximum number of warnings to return (default: 50)
+        offset: Number of warnings to skip (default: 0)
     """
-    warnings = await xcode.get_build_warnings(build_id, max_warnings)
+    # Get total count first
+    status = await xcode.get_build_status(build_id)
+    total = status['warnings']
     
-    if not warnings:
+    if total == 0:
         return "No build warnings"
     
-    warning_text = f"Build Warnings (showing {len(warnings)}):\n\n"
+    # Fetch warnings for this page
+    warnings = await xcode.get_build_warnings(build_id, limit=limit, offset=offset)
+    
+    if not warnings:
+        return f"No warnings at offset {offset} (total warnings: {total})"
+    
+    warning_text = f"Build Warnings (showing {len(warnings)} of {total}, offset {offset}):\n\n"
     for warning in warnings:
         if warning['line']:
             warning_text += f"{warning['file']}:{warning['line']}:{warning['column']}: warning: {warning['message']}\n"
         else:
             warning_text += f"{warning['file']}: warning: {warning['message']}\n"
+    
+    if offset + len(warnings) < total:
+        remaining = total - (offset + len(warnings))
+        warning_text += f"\n... {remaining} more warnings available (use offset={offset + len(warnings)})"
     
     return warning_text
